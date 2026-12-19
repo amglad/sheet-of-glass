@@ -107,7 +107,27 @@ namespace
     {
         forEachLayer ([effectView layer], [] (CALayer* layer)
         {
-            if (! isBackdropLayer (layer) && [[[layer superlayer] name] hasPrefix: @"kCUI"] && ! [layer isHidden])
+            if (isBackdropLayer (layer))
+            {
+                // Mute colours smeared into the edge from what's behind.
+                bool changed = false;
+
+                for (id filter in [layer filters])
+                {
+                    NSString* name = nil;
+                    @try { name = [filter valueForKey: @"name"]; } @catch (NSException*) {}
+
+                    if ([name isEqualToString: @"colorSaturate"])
+                        changed |= setIfDifferent (filter, @"inputAmount", @(GlassBackdrop::edgeBlurSaturation));
+                }
+
+                if (changed)
+                    [layer setFilters: [[[layer filters] copy] autorelease]];
+
+                return;
+            }
+
+            if ([[[layer superlayer] name] hasPrefix: @"kCUI"] && ! [layer isHidden])
                 [layer setHidden: YES];
         });
     }
@@ -134,16 +154,24 @@ namespace
         return 10.0;
     }
 
-    // A stretchable mask for the edge blur: opaque at the sides and bottom,
-    // fading to nothing towards the middle, following the bottom corners,
-    // open at the top where it fades in under the title bar.
-    NSImage* makeEdgeMask (CGFloat radius)
+    // Strength of the edge blur at a distance from the edge: strongest at the
+    // rim, easing smoothly to exactly zero at the band's inner edge.
+    CGFloat edgeAlpha (CGFloat dist)
+    {
+        const CGFloat t = std::clamp (dist / GlassBackdrop::edgeBlurWidth, (CGFloat) 0, (CGFloat) 1);
+        const CGFloat s = 1 - t;
+        return GlassBackdrop::edgeBlurAlpha * s * s * (3 - 2 * s) * s; // eased, flat to 0
+    }
+
+    enum class Edge { left, right, bottom };
+
+    // The mask for one strip of edge blur, stretched along the strip's length.
+    NSImage* makeStripMask (Edge edge)
     {
         const CGFloat band = GlassBackdrop::edgeBlurWidth;
         const CGFloat fadeIn = GlassBackdrop::edgeBlurFadeIn;
-        const CGFloat side = std::max (radius, band) + 2;
-        const CGFloat top = fadeIn + 1;
-        const CGFloat w = side * 2 + 2, h = top + side + 2;
+        const bool side = edge != Edge::bottom;
+        const CGFloat w = side ? band : 4, h = side ? fadeIn + 4 : band;
         const int scale = 2;
         const int pw = (int) (w * scale), ph = (int) (h * scale);
 
@@ -156,22 +184,13 @@ namespace
         {
             for (int px = 0; px < pw; ++px)
             {
-                // Point centre in points, y measured down from the top.
-                const CGFloat x = (px + 0.5) / scale, y = (py + 0.5) / scale;
-                const CGFloat fromBottom = h - y;
-                CGFloat dist = std::min ({ x, w - x, fromBottom });
+                const CGFloat x = (px + 0.5) / scale, y = (py + 0.5) / scale; // y down from the top
+                CGFloat alpha;
 
-                // In a bottom corner, measure from the rounded edge instead.
-                const CGFloat cx = x < radius ? radius : (x > w - radius ? w - radius : x);
-                if (fromBottom < radius && cx != x)
-                    dist = radius - std::hypot (x - cx, fromBottom - radius);
-
-                CGFloat alpha = 0;
-
-                if (dist >= 0 && dist < band)
-                    alpha = GlassBackdrop::edgeBlurAlpha * std::pow (1.0 - dist / band, 1.6);
-
-                alpha *= std::min ((CGFloat) 1, y / fadeIn);
+                if (side)
+                    alpha = edgeAlpha (edge == Edge::left ? x : w - x) * std::min ((CGFloat) 1, y / fadeIn);
+                else
+                    alpha = edgeAlpha (h - y);
 
                 auto* p = pixels + (py * pw + px) * 4;
                 p[0] = p[1] = p[2] = 0;
@@ -182,9 +201,53 @@ namespace
         auto* image = [[[NSImage alloc] initWithSize: NSMakeSize (w, h)] autorelease];
         [rep setSize: NSMakeSize (w, h)];
         [image addRepresentation: rep];
-        [image setCapInsets: NSEdgeInsetsMake (top, side, side, side)];
+        [image setCapInsets: side ? NSEdgeInsetsMake (fadeIn + 1, 0, 1, 0) : NSEdgeInsetsMake (0, 1, 0, 1)];
         [image setResizingMode: NSImageResizingModeStretch];
         return image;
+    }
+
+    NSVisualEffectView* makeEffectView (NSRect frame)
+    {
+        auto* effect = [[NSVisualEffectView alloc] initWithFrame: frame];
+        [effect setBlendingMode: NSVisualEffectBlendingModeBehindWindow];
+        [effect setMaterial: NSVisualEffectMaterialHUDWindow];
+        [effect setState: NSVisualEffectStateActive];
+        return effect;
+    }
+
+    // A clear container holding three thin strips of blur, sized to the band,
+    // so nothing native covers the middle of the glass at all.
+    NSView* makeEdgeBlur (NSRect frame)
+    {
+        auto* container = [[NSView alloc] initWithFrame: frame];
+        [container setWantsLayer: YES];
+
+        const CGFloat band = GlassBackdrop::edgeBlurWidth;
+        const CGFloat W = frame.size.width, H = frame.size.height;
+
+        struct Strip { Edge edge; NSRect rect; NSAutoresizingMaskOptions resize; };
+        const Strip strips[] = {
+            { Edge::left,   NSMakeRect (0, 0, band, H),                  NSViewHeightSizable | NSViewMaxXMargin },
+            { Edge::right,  NSMakeRect (W - band, 0, band, H),           NSViewHeightSizable | NSViewMinXMargin },
+            { Edge::bottom, NSMakeRect (band, 0, std::max ((CGFloat) 1, W - 2 * band), band), NSViewWidthSizable | NSViewMaxYMargin },
+        };
+
+        for (const auto& strip : strips)
+        {
+            auto* effect = makeEffectView (strip.rect);
+            [effect setAutoresizingMask: strip.resize];
+            [effect setMaskImage: makeStripMask (strip.edge)];
+            [container addSubview: effect];
+            [effect release];
+        }
+
+        return container;
+    }
+
+    bool edgeBlurSwitchedOff()
+    {
+        auto* path = [@"~/Library/Application Support/sheet of glass/no-edge-blur" stringByExpandingTildeInPath];
+        return [[NSFileManager defaultManager] fileExistsAtPath: path];
     }
 
     //==========================================================================
@@ -359,22 +422,18 @@ struct GlassBackdrop::Impl
             clearedWindow = window;
             logAttach ("clear", view);
 
-            if (! GlassBackdrop::edgeBlurEnabled)
+            if (! GlassBackdrop::edgeBlurEnabled || edgeBlurSwitchedOff())
                 return;
+
+            effectView = makeEdgeBlur ([view frame]);
+        }
+        else
+        {
+            effectView = makeEffectView ([view frame]);
+            logAttach ("frost", view);
         }
 
-        auto* effect = [[NSVisualEffectView alloc] initWithFrame: [view frame]];
-        [effect setBlendingMode: NSVisualEffectBlendingModeBehindWindow];
-        [effect setMaterial: NSVisualEffectMaterialHUDWindow];
-        [effect setState: NSVisualEffectStateActive];
-        [effect setAutoresizingMask: NSViewNotSizable];
-        effectView = effect;
-
-        if (wanted == Mode::clear)
-            [effect setMaskImage: makeEdgeMask (radius)];
-        else
-            logAttach ("frost", view);
-
+        [effectView setAutoresizingMask: NSViewNotSizable];
         [[view superview] addSubview: effectView positioned: NSWindowBelow relativeTo: view];
     }
 

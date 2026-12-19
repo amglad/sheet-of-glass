@@ -13,9 +13,10 @@ public:
     // A thin band of real (system) blur just inside the glass's sides and
     // bottom, fading to nothing towards the middle. Set to false to turn off.
     static constexpr bool  edgeBlurEnabled = true;
-    static constexpr float edgeBlurWidth   = 18.0f; // points in from the edge
+    static constexpr float edgeBlurWidth   = 14.0f; // points in from the edge
     static constexpr float edgeBlurAlpha   = 0.95f; // strength at the very edge
     static constexpr float edgeBlurFadeIn  = 8.0f;  // fade-in under the title bar
+    static constexpr float edgeBlurSaturation = 0.6f; // mutes colours smeared into the edge
 
     explicit GlassBackdrop (juce::Component& componentToSitBehind);
     ~GlassBackdrop() override;

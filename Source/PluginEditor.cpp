@@ -6,8 +6,6 @@ namespace
         constexpr float innerLine       = 0.10f;  // dark hairline just inside the bright rim
     constexpr float rimTop          = 0.75f;  // bright 1px rim, near the header
     constexpr float rimBottom       = 0.25f;  // bright 1px rim, along the bottom
-    constexpr float dispersionCyan  = 0.07f;  // colour fringe just inside the rim
-    constexpr float dispersionPink  = 0.05f;
     constexpr float headerShade     = 0.08f;  // soft shade just under the title bar, as if it sits on the glass
     constexpr float headerShadeSize = 7.0f;
     constexpr float rimFadeIn       = 5.0f;   // the rims fade in over this much under the title bar
@@ -87,10 +85,6 @@ void SheetOfGlassAudioProcessorEditor::paint (juce::Graphics& g)
     // Light caught inside the glass's edge, plus a little shade along the
     // bottom: smooth inner glows (melatonin_blur), confined to the edge.
     edgeGlow.render (g, glowShape (r, radius));
-
-    // Colour fringe just inside the rim, like light splitting at the edge.
-    strokeEdge (g, r, 2.5f, radius, juce::Colour (0xff7fe8ff).withAlpha (dispersionCyan), juce::Colour (0xff7fe8ff).withAlpha (dispersionCyan * 0.5f));
-    strokeEdge (g, r, 3.5f, radius, juce::Colour (0xffff9ad8).withAlpha (dispersionPink), juce::Colour (0xffff9ad8).withAlpha (dispersionPink * 0.5f));
 
     // Bright rim on the very edge, lined up with the title bar's own edge,
     // then a dark hairline just inside so it reads on light backgrounds.
