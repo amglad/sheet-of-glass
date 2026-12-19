@@ -6,22 +6,22 @@
 
 // The whole editor is a pane of glass: the host window behind it is made
 // see-through, and we draw only the glass's edges and highlights.
-class SheetOfGlassAudioProcessorEditor : public juce::AudioProcessorEditor
+class SheetOfGlassAudioProcessorEditor : public juce::AudioProcessorEditor,
+                                         private juce::Timer
 {
 public:
     explicit SheetOfGlassAudioProcessorEditor (SheetOfGlassAudioProcessor&);
-    ~SheetOfGlassAudioProcessorEditor() override { setLookAndFeel (nullptr); }
+    ~SheetOfGlassAudioProcessorEditor() override { stopTimer(); setLookAndFeel (nullptr); }
 
     void paint (juce::Graphics&) override;
-    void resized() override
-    {
-        processor.editorWidth = getWidth();
-        processor.editorHeight = getHeight();
-        backdrop.update();
-    }
+    void resized() override;
     void parentHierarchyChanged() override { backdrop.update(); }
 
 private:
+    void timerCallback() override;
+
+    bool constructed = false;
+
     struct GlassLookAndFeel : juce::LookAndFeel_V4
     {
         void drawCornerResizer (juce::Graphics&, int w, int h, bool isMouseOver, bool isMouseDragging) override;

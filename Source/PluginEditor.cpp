@@ -70,10 +70,40 @@ SheetOfGlassAudioProcessorEditor::SheetOfGlassAudioProcessorEditor (SheetOfGlass
 {
     setOpaque (false);
     backdrop.onStateChanged = [this] { repaint(); };
+    // Read the saved size first: setting up resizing below calls resized(),
+    // which would overwrite it with the default.
+    const auto savedWidth = p.editorWidth.load(), savedHeight = p.editorHeight.load();
+
     setLookAndFeel (&lookAndFeel);
     setResizable (true, true);
     setResizeLimits (320, 200, 2400, 1600);
-    setSize (juce::jlimit (320, 2400, p.editorWidth.load()), juce::jlimit (200, 1600, p.editorHeight.load()));
+    setSize (juce::jlimit (320, 2400, savedWidth), juce::jlimit (200, 1600, savedHeight));
+    constructed = true;
+    p.sizeRestored = false;
+    startTimer (200);
+}
+
+void SheetOfGlassAudioProcessorEditor::resized()
+{
+    backdrop.update();
+
+    // Only remember sizes the user or host chose, not ones set while starting up.
+    if (! constructed || (processor.editorWidth == getWidth() && processor.editorHeight == getHeight()))
+        return;
+
+    processor.editorWidth = getWidth();
+    processor.editorHeight = getHeight();
+
+    // Tell the host the state changed, so a resize alone gets saved with the set.
+    processor.updateHostDisplay (juce::AudioProcessor::ChangeDetails().withNonParameterStateChanged (true));
+}
+
+void SheetOfGlassAudioProcessorEditor::timerCallback()
+{
+    // The host restored state after this editor opened: take on the saved size.
+    if (processor.sizeRestored.exchange (false))
+        setSize (juce::jlimit (320, 2400, processor.editorWidth.load()),
+                 juce::jlimit (200, 1600, processor.editorHeight.load()));
 }
 
 void SheetOfGlassAudioProcessorEditor::paint (juce::Graphics& g)

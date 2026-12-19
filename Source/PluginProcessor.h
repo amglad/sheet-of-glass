@@ -53,10 +53,12 @@ public:
         {
             editorWidth  = (int) state.getProperty ("width", editorWidth.load());
             editorHeight = (int) state.getProperty ("height", editorHeight.load());
+            sizeRestored = true; // an open editor picks this up and resizes
         }
     }
 
     std::atomic<int> editorWidth { 640 }, editorHeight { 420 };
+    std::atomic<bool> sizeRestored { false };
 
 private:
     template <typename SampleType>
