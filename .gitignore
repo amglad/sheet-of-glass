@@ -40,3 +40,7 @@ playground.xcworkspace
 *.moved-aside
 *.xcuserstate
 *.xcscmblueprint
+
+### JUCE / Projucer
+Builds/
+mockups/

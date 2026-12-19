@@ -1,3 +1,6 @@
 [submodule "ext/JUCE"]
 	path = ext/JUCE
 	url = https://github.com/juce-framework/JUCE.git
+[submodule "ext/melatonin_blur"]
+	path = ext/melatonin_blur
+	url = https://github.com/sudara/melatonin_blur.git
