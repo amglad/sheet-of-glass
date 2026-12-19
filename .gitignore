@@ -1,11 +1,7 @@
 ### macOS
-# Finder metadata
 .DS_Store
-
-# Thumbnails
 ._*
-
-# Custom folder icons
+# Custom folder icons (the name ends in a carriage return)
 Icon
 
 # Volume root files
@@ -16,31 +12,51 @@ Icon
 .Trashes
 .VolumeIcon.icns
 .com.apple.timemachine.donotpresent
-
-### Xcode
-# Xcode user settings
-xcuserdata/
-
-# Xcode build artifacts
-build/
-DerivedData/
-
-# Obj-C/Swift specific
-*.hmap
-*.ipa
-*.dSYM.zip
-*.dSYM
-
-# Playgrounds
-timeline.xctimeline
-playground.xcworkspace
-
-# Xcode state files
-*.xccheckout
-*.moved-aside
-*.xcuserstate
-*.xcscmblueprint
+.AppleDouble
+.LSOverride
 
 ### JUCE / Projucer
+# Exporter projects are regenerated from "sheet of glass.jucer" by the Projucer.
+# JuceLibraryCode/ is kept: it's small and the Projucer rewrites it on save.
 Builds/
+
+### CMake (if the project ever moves to it)
+build/
+cmake-build-*/
+CMakeUserPresets.json
+CMakeCache.txt
+CMakeFiles/
+
+### Xcode
+xcuserdata/
+DerivedData/
+*.xcuserstate
+*.xccheckout
+*.xcscmblueprint
+*.moved-aside
+*.hmap
+*.dSYM
+*.dSYM.zip
+*.ipa
+
+### Built plugins and installers
+*.component
+*.vst3
+*.vst
+*.aaxplugin
+*.clap
+*.pkg
+*.dmg
+
+### Editors and tools
+.vscode/
+.idea/
+.cache/
+compile_commands.json
+*.swp
+*~
+.claude/settings.local.json
+
+### Logs and local scratch
+*.log
 mockups/

@@ -31,5 +31,13 @@ private:
     SheetOfGlassAudioProcessor& processor;
     GlassBackdrop backdrop { *this };
 
+    // Inner glows along the sides and bottom: a wide soft one, a tight bright
+    // one at the rim, and a faint shade lifting from the bottom edge.
+    melatonin::InnerShadow edgeGlow {
+        { juce::Colours::white.withAlpha (0.16f), 16, { 0, 0 }, 0 },
+        { juce::Colours::white.withAlpha (0.22f), 4,  { 0, 0 }, 0 },
+        { juce::Colours::black.withAlpha (0.06f), 10, { 0, -3 }, 0 },
+    };
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SheetOfGlassAudioProcessorEditor)
 };

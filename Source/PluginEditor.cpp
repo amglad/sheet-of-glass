@@ -3,23 +3,15 @@
 namespace
 {
     // The look, in one place. Alphas are 0..1; keep them small.
-    constexpr float edgeBand        = 16.0f;  // how far the soft "thick glass" edge reaches in
-    constexpr float bodyTint        = 0.015f; // white over the whole pane
-    constexpr float innerLine       = 0.10f;  // dark hairline just inside the bright rim
+        constexpr float innerLine       = 0.10f;  // dark hairline just inside the bright rim
     constexpr float rimTop          = 0.75f;  // bright 1px rim, near the header
     constexpr float rimBottom       = 0.25f;  // bright 1px rim, along the bottom
     constexpr float dispersionCyan  = 0.07f;  // colour fringe just inside the rim
     constexpr float dispersionPink  = 0.05f;
-    constexpr float edgeGlowTop     = 0.18f;  // light caught in the edge, near the header (white)
-    constexpr float edgeShadeBottom = 0.05f;  // thickness shading in the edge, bottom (black)
-    constexpr float sheen           = 0.06f;  // diagonal highlight from the top-left
     constexpr float headerShade     = 0.08f;  // soft shade just under the title bar, as if it sits on the glass
     constexpr float headerShadeSize = 7.0f;
     constexpr float rimFadeIn       = 5.0f;   // the rims fade in over this much under the title bar
     constexpr float cornerGlint     = 0.60f;  // highlight where the bottom corners curve
-    constexpr float bevelInset      = 5.0f;   // where the glass's thickness ends: a soft inner bevel
-    constexpr float bevelLight      = 0.07f;
-    constexpr float bevelWidth      = 2.5f;   // how soft that ridge is
 
     // The glass's sides and bottom, inset by `inset`, with rounded bottom
     // corners. Open at the top, where it meets the host's title bar.
@@ -45,6 +37,13 @@ namespace
         auto p = openEdge (r, 0.0f, cornerRadius);
         p.closeSubPath();
         return p;
+    }
+
+    // The glass's outline for the inner glow, stretched well above the top so
+    // the glow comes only from the sides and bottom.
+    juce::Path glowShape (juce::Rectangle<float> r, float cornerRadius)
+    {
+        return body (r.withTop (r.getY() - 60.0f), cornerRadius);
     }
 
     void strokeEdge (juce::Graphics& g, juce::Rectangle<float> r, float inset, float cornerRadius,
@@ -84,41 +83,10 @@ void SheetOfGlassAudioProcessorEditor::paint (juce::Graphics& g)
     namespace Colours = juce::Colours;
     const auto r = getLocalBounds().toFloat();
     const auto radius = backdrop.getCornerRadius();
-    const auto bodyPath = body (r, radius);
 
-    g.setColour (Colours::white.withAlpha (bodyTint));
-    g.fillPath (bodyPath);
-
-    // The thick edge: light near the header, shade along the bottom, fading
-    // softly inward so there's no hard inner line.
-    for (float depth = 1.5f; depth < edgeBand; depth += 1.0f)
-    {
-        const auto falloff = std::pow (1.0f - depth / edgeBand, 2.2f);
-        strokeEdge (g, r, depth, radius, Colours::white.withAlpha (edgeGlowTop * falloff),
-                                 Colours::black.withAlpha (edgeShadeBottom * falloff));
-    }
-
-    {
-        // Sheen: a soft diagonal highlight fading out by the middle.
-        juce::Graphics::ScopedSaveState save (g);
-        g.reduceClipRegion (bodyPath);
-
-        juce::ColourGradient grad (Colours::white.withAlpha (sheen), r.getX(), r.getY(),
-                                   Colours::white.withAlpha (0.0f),
-                                   r.getX() + r.getWidth() * 0.45f, r.getY() + r.getHeight() * 0.55f, false);
-        grad.addColour (0.35, Colours::white.withAlpha (sheen * 0.35f));
-        g.setGradientFill (grad);
-        g.fillPath (bodyPath);
-    }
-
-    // The glass's thickness: a soft, rounded ridge of light a few pixels in,
-    // with no hard lines, like light travelling inside the edge of a slab.
-    for (float depth = 2.0f; depth < bevelInset * 2.5f; depth += 0.5f)
-    {
-        const auto d = (depth - bevelInset) / bevelWidth;
-        const auto a = bevelLight * std::exp (-d * d);
-        strokeEdge (g, r, depth, radius, Colours::white.withAlpha (a), Colours::white.withAlpha (a * 0.4f), 0.5f);
-    }
+    // Light caught inside the glass's edge, plus a little shade along the
+    // bottom: smooth inner glows (melatonin_blur), confined to the edge.
+    edgeGlow.render (g, glowShape (r, radius));
 
     // Colour fringe just inside the rim, like light splitting at the edge.
     strokeEdge (g, r, 2.5f, radius, juce::Colour (0xff7fe8ff).withAlpha (dispersionCyan), juce::Colour (0xff7fe8ff).withAlpha (dispersionCyan * 0.5f));
